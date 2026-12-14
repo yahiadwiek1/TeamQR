@@ -30,8 +30,37 @@ function render(s){state=s;const sig=JSON.stringify(s);if(sig===last)return;last
 }
 function run(fn,background=false){if(background&&locked)return Promise.resolve();locked=true;const task=queue.then(async()=>{try{const s=await fn();if(s){render(s);status('متصل');}}catch(e){status(e.message||String(e),true);}});queue=task.finally(()=>{if(queue===tail)locked=false;});const tail=queue;return queue;}
 async function refresh(){if(player)return run(()=>rpc('teamqr_survey_player',{p_key:key,p_buzz:false}),true);if(room)return run(()=>host('state'),true);}
-$('create').onclick=()=>{if($('create').disabled)return;$('create').disabled=true;run(async()=>{const s=await host('create',{a:$('a').value,b:$('b').value});room=s.id;sessionStorage.setItem('survey-room',room);return s;}).finally(()=>{$('create').disabled=false;});};
+
+let selectedPair=null,drawButton=null,drawMessage=null;
+const teamColumns='id,team_number,team_name,people_count';
+function chooseEqualPair(rows,random=Math.random){
+ const groups=new Map(), seen=new Set();
+ for(const t of rows){const n=Number(t.people_count);if(!Number.isInteger(n)||n<1||t.id==null||seen.has(String(t.id)))continue;seen.add(String(t.id));if(!groups.has(n))groups.set(n,[]);groups.get(n).push(t);}
+ const eligible=[...groups.values()].filter(g=>g.length>=2);
+ const total=eligible.reduce((s,g)=>s+g.length*(g.length-1)/2,0);
+ if(!total)return null;
+ let ticket=Math.floor(random()*total);
+ for(const g of eligible){const w=g.length*(g.length-1)/2;if(ticket>=w){ticket-=w;continue;}const i=Math.floor(random()*g.length);let j=Math.floor(random()*(g.length-1));if(j>=i)j++;return [g[i],g[j]];}
+ return null;
+}
+function teamCaption(t){return ('#'+String(t.team_number).padStart(4,'0')+' — '+String(t.team_name||'')).slice(0,60);}
+async function allRegisteredTeams(){const rows=[];for(let start=0;;start+=500){const {data,error}=await db.from('teams').select(teamColumns).order('id',{ascending:true}).range(start,start+499);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows;}}
+function paintPair(pair,message){selectedPair=pair;$('a').value=pair?teamCaption(pair[0]):'';$('b').value=pair?teamCaption(pair[1]):'';$('create').disabled=!pair;drawMessage.textContent=message||(pair?'عدد الأعضاء في كل فريق: '+pair[0].people_count:'اضغط النرد لاختيار فريقين متساويين في عدد الأعضاء.');}
+function setupRandomPicker(){
+ $('a').readOnly=true;$('b').readOnly=true;$('a').placeholder='رقم واسم الفريق الأول';$('b').placeholder='رقم واسم الفريق الثاني';
+ drawButton=document.createElement('button');drawButton.type='button';drawButton.id='drawTeams';drawButton.textContent='🎲 رمي النرد — اختيار فريقين';
+ drawMessage=document.createElement('p');drawMessage.id='drawMessage';drawMessage.setAttribute('role','status');$('create').before(drawButton,drawMessage);paintPair(null);
+ drawButton.onclick=async()=>{if(drawButton.disabled)return;drawButton.disabled=true;$('resume').disabled=true;paintPair(null,'جارٍ اختيار فريقين...');try{const pair=chooseEqualPair(await allRegisteredTeams());paintPair(pair,pair?'تم الاختيار! عدد الأعضاء في كل فريق: '+pair[0].people_count:'لا يوجد فريقان مسجلان لهما العدد نفسه من الأعضاء.');}catch(e){paintPair(null,'تعذر جلب الفرق: '+(e.message||String(e)));}finally{drawButton.disabled=false;$('resume').disabled=false;}};
+}
+$('create').onclick=()=>{
+ if($('create').disabled||!selectedPair||!drawButton)return;
+ const picked=selectedPair.slice();$('create').disabled=true;drawButton.disabled=true;$('resume').disabled=true;
+ run(async()=>{const {data,error}=await db.from('teams').select(teamColumns).in('id',picked.map(t=>t.id));if(error)throw error;const current=picked.map(t=>(data||[]).find(x=>String(x.id)===String(t.id)));
+ if(!current[0]||!current[1]||Number(current[0].people_count)!==Number(current[1].people_count)||Number(current[0].people_count)<1){paintPair(null,'تغيّرت بيانات الفرق. اضغط النرد للاختيار مجددًا.');throw Error('اختيار فريقين متساويين في عدد الأعضاء مطلوب.');}
+ paintPair(current);$('create').disabled=true;const s=await host('create',{a:$('a').value,b:$('b').value});room=s.id;sessionStorage.setItem('survey-room',room);return s;
+ }).finally(()=>{$('create').disabled=!selectedPair;drawButton.disabled=false;$('resume').disabled=false;});
+};
 $('resume').onclick=()=>{room=sessionStorage.getItem('survey-room');refresh();};
 $('start').onclick=()=>{if($('start').disabled)return;$('start').disabled=true;run(()=>{const answers=$('items').value.split('\n').filter(l=>l.trim()).map(l=>{const [text,p,...rest]=l.split('|');if(rest.length||!text?.trim()||!p?.trim()||!/^\d+$/.test(p.trim()))throw Error('اكتب إجابة | نقاط في كل سطر');return {text:text.trim(),points:Number(p)};});return host('start',{question:$('q').value,answers});}).finally(()=>{$('start').disabled=false;});};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;const action=b.dataset.act;if(action==='buzz'&&player){b.disabled=true;run(()=>rpc('teamqr_survey_player',{p_key:key,p_buzz:true})).finally(()=>{if(b.isConnected)b.disabled=state?.phase!=='buzz'||!!state?.buzzer;});return;}if(player)return;if(action==='close'&&!confirm('إنهاء الغرفة لجميع اللاعبين؟'))return;b.disabled=true;run(()=>host(action,{index:Number(b.dataset.index),side:Number(b.dataset.side)})).finally(()=>{if(b.isConnected)b.disabled=false;});});
-(async()=>{try{if(player){$('back').hidden=true;await refresh();}else{const ok=await rpc('is_admin',{});if(!ok){status('سجّل دخول الأدمن من Team QR أولًا.',true);return;}$('setup').hidden=false;$('resume').hidden=!sessionStorage.getItem('survey-room');status('متصل');}poll=setInterval(refresh,1200);}catch(e){status(e.message||String(e),true);}})();
+(async()=>{try{if(player){$('back').hidden=true;await refresh();}else{const ok=await rpc('is_admin',{});if(!ok){status('سجّل دخول الأدمن من Team QR أولًا.',true);return;}setupRandomPicker();$('setup').hidden=false;$('resume').hidden=!sessionStorage.getItem('survey-room');status('متصل');}poll=setInterval(refresh,1200);}catch(e){status(e.message||String(e),true);}})();
