@@ -2012,130 +2012,98 @@ $('members').oninput = countMembers;
 
 $('people').oninput = countMembers;
 
-async function publicPage() {
+// حفظ التسجيل حسب المتصفح والمطعم. لا نخزن أسماء المشاركين محلياً.
+const receiptStorageKey = 'teamqr:receipt:v1:' + (token || '').toLowerCase();
+let publicWorking = false;
 
-    show('participant');
-
-    if (!uuid.test(token || '')) {
-
-        $('publicStatus').textContent =
-            'رمز QR غير صالح.';
-
-        return;
-    }
-
-    try {
-
-        const rows = await result(
-            db.rpc('teamqr_lookup', {
-                p_qr_token: token
-            })
-        );
-
-        const r = rows?.[0];
-
-        if (!r) {
-            throw Error('لم يتم العثور على المطعم.');
+function browserReceipt(create = false) {
+    let key = localStorage.getItem(receiptStorageKey);
+    if (key && !uuid.test(key)) key = null;
+    if (!key && create) {
+        key = crypto.randomUUID();
+        localStorage.setItem(receiptStorageKey, key);
+        if (localStorage.getItem(receiptStorageKey) !== key) {
+            throw Error('تعذر حفظ التسجيل في هذا المتصفح.');
         }
+    }
+    return key;
+}
 
+function showSavedTeam(number) {
+    $('teamCode').textContent = fmt(number);
+    $('registerForm').hidden = true;
+    $('registerSuccess').hidden = false;
+    $('anotherTeam').hidden = true;
+    $('publicStatus').textContent = 'تسجيلك محفوظ. احتفظ برقم فريقك حتى يحذفه الأدمن.';
+}
+
+async function publicPage() {
+    if (publicWorking) return;
+    publicWorking = true;
+    show('participant');
+    $('anotherTeam').hidden = true;
+    try {
+        if (!uuid.test(token || '')) throw Error('رمز QR غير صالح.');
+        const rows = await result(db.rpc('teamqr_lookup', {p_qr_token: token}));
+        const r = rows?.[0];
+        if (!r) throw Error('لم يتم العثور على المطعم.');
         $('publicName').textContent = r.name;
-
+        const receipt = browserReceipt();
+        const number = receipt ? await result(db.rpc('teamqr_receipt_number', {
+            p_qr_token: token, p_receipt: receipt
+        })) : null;
+        if (number !== null && number !== undefined) {
+            showSavedTeam(number);
+            return;
+        }
+        $('registerSuccess').hidden = true;
+        $('teamCode').textContent = '';
         $('publicStatus').textContent = r.active
-
             ? 'أدخل معلومات فريقك للتسجيل.'
-
             : 'التسجيل متوقف في هذا المطعم.';
-
         $('registerForm').hidden = !r.active;
-
         countMembers();
-
     } catch (e) {
-
-        $('publicStatus').textContent = errorText(e);
-
+        // خطأ اتصال ليس دليلاً على حذف الفريق. لا نمسح مفتاح التسجيل.
+        $('publicStatus').textContent = errorText(e) + ' — ستتم إعادة المحاولة.';
         $('registerForm').hidden = true;
-
+        $('registerSuccess').hidden = true;
+    } finally {
+        publicWorking = false;
     }
 }
 
-// ========================================
-// تسجيل فريق جديد
-// ========================================
-
 $('registerForm').onsubmit = async e => {
-
     e.preventDefault();
-
+    if (publicWorking) return;
+    publicWorking = true;
     const b = e.target.querySelector('button');
-
     b.disabled = true;
-
     $('registerError').textContent = '';
-
     try {
-
         const n = Number($('people').value);
-
         const m = namesInput();
-
         const name = $('teamName').value.trim();
-
-        if (
-            !name ||
-            !Number.isInteger(n) ||
-            n < 1 ||
-            n > 100 ||
-            m.length !== n ||
-            m.some(v => v.length > 100)
-        ) {
-            throw Error(
-                'أدخل اسم الفريق وتأكد من تطابق عدد الأسماء مع عدد الأفراد.'
-            );
+        if (!name || !Number.isInteger(n) || n < 1 || n > 100 || m.length !== n || m.some(v => v.length > 100)) {
+            throw Error('أدخل اسم الفريق وتأكد من تطابق عدد الأسماء مع عدد الأفراد.');
         }
-
-        const number = await result(
-
-            db.rpc('teamqr_register', {
-
-                p_qr_token: token,
-
-                p_team_name: name,
-
-                p_people_count: n,
-
-                p_members: m
-
-            })
-        );
-
-        $('teamCode').textContent = fmt(number);
-
-        $('registerForm').hidden = true;
-
-        $('registerSuccess').hidden = false;
-
+        const receipt = browserReceipt(true);
+        const number = await result(db.rpc('teamqr_register_remembered', {
+            p_qr_token: token, p_receipt: receipt,
+            p_team_name: name, p_people_count: n, p_members: m
+        }));
+        if (number === null || number === undefined) throw Error('تعذر تأكيد التسجيل.');
+        showSavedTeam(number);
         e.target.reset();
-
     } catch (e) {
-
         $('registerError').textContent = errorText(e);
-
     } finally {
-
         b.disabled = false;
-
+        publicWorking = false;
     }
 };
 
-$('anotherTeam').onclick = () => {
-
-    $('registerSuccess').hidden = true;
-
-    $('registerError').textContent = '';
-
-    void publicPage();
-};
+$('anotherTeam').onclick = () => { void publicPage(); };
 
 // ========================================
 // تشغيل التطبيق والاتصال بقاعدة البيانات
@@ -2166,7 +2134,11 @@ async function start() {
         if (token !== null) {
 
             await publicPage();
-
+            if (uuid.test(token || '')) {
+                setInterval(() => { if (!document.hidden) void publicPage(); }, 5000);
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) void publicPage(); });
+                window.addEventListener('storage', e => { if (e.key === receiptStorageKey) void publicPage(); });
+            }
             return;
         }
 
