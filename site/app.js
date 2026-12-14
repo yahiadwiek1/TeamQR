@@ -845,7 +845,7 @@ function bingoMakeCard() {
     return columns;
 }
 function bingoCardMarkup(card, i) {
-    return `<article class="bingo-paper" dir="ltr"><h3>TEAM QR · BINGO ${i+1}</h3><p dir="rtl">اسم الفريق: ........................</p><div class="bingo-card-grid">${[...BINGO_LETTERS].map(l=>`<strong>${l}</strong>`).join('')}${Array.from({length:5},(_,r)=>card.map(c=>`<span>${c[r]===null?'FREE':c[r]}</span>`).join('')).join('')}</div></article>`;
+    return `<article class="bingo-paper" dir="ltr"><h3>BINGO ${i+1}</h3><p dir="rtl">اسم الفريق: ........................</p><div class="bingo-card-grid">${[...BINGO_LETTERS].map(l=>`<strong>${l}</strong>`).join('')}${Array.from({length:5},(_,r)=>card.map(c=>`<span>${c[r]===null?'FREE':c[r]}</span>`).join('')).join('')}</div></article>`;
 }
 function bingoPage() {
     const last = bingoDrawn.at(-1);
@@ -853,8 +853,8 @@ function bingoPage() {
     const board = [...BINGO_LETTERS].map((letter,i)=>`<div class="bingo-board-row"><strong class="bingo-letter-head">${letter}</strong>${Array.from({length:15},(_,j)=>{const n=i*15+j+1;return `<span class="bingo-cell${drawn.has(n)?' called':''}${n===last?' latest':''}">${n}</span>`;}).join('')}</div>`).join('');
     return `<div class="section-head"><div><h2>لعبة بينغو (BINGO)</h2><p class="muted">اسحب الأرقام واطلب من الفرق تحديدها على بطاقاتهم.</p></div><div class="actions">${button('عودة للألعاب','go','games')}${button('عرض كبير','bingo-display')}${button('جولة جديدة','bingo-reset')}</div></div>
     <section class="bingo-stage${bingoDisplay?' bingo-expanded':''}" aria-label="لوحة بينغو">
-      <div class="bingo-brand" dir="ltr"><div><strong>TEAM QR</strong><small>BINGO NIGHT</small></div><span class="bingo-counter">${bingoDrawn.length} / 75</span></div>
-      <div class="bingo-draw" dir="ltr" aria-live="polite"><span>${last?bingoLetter(last):'?'}</span><b>+</b><span>${last??'?'}</span></div>
+      <div class="bingo-brand" dir="ltr"><span class="bingo-counter" aria-label="الأرقام المسحوبة">${bingoDrawn.length} / 75</span><h2>BINGO</h2><span class="bingo-counter-label" dir="rtl">الأرقام المسحوبة</span></div>
+      <div class="bingo-draw" dir="ltr" aria-live="polite"><span class="bingo-draw-letter">${last?bingoLetter(last):'?'}</span><b>+</b><span class="bingo-draw-number">${last??'?'}</span></div>
       <div class="bingo-controls" dir="rtl">${button(bingoDrawn.length===75?'انتهت جميع الأرقام':'◉ اسحب رقمًا — ROLL','bingo-roll','','bingo-roll',bingoDrawn.length===75?'disabled':'')}${bingoDisplay?button('إغلاق العرض الكبير','bingo-display','','secondary'):''}</div>
       <div class="bingo-board" dir="ltr">${board}</div>
       <div class="bingo-history"><strong>آخر الأرقام:</strong> <span dir="ltr">${bingoDrawn.slice(-8).reverse().map(n=>bingoLetter(n)+'-'+n).join(' · ')||'—'}</span></div>
