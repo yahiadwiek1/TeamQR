@@ -818,6 +818,51 @@ function startQuizClock() {
 }
 
 
+
+// BINGO — recreational number calling, no wagers or monetary prizes.
+const BINGO_LETTERS = 'BINGO';
+let bingoDrawn = [];
+let bingoCards = [];
+let bingoDisplay = false;
+function bingoLetter(n) { return BINGO_LETTERS[Math.floor((n - 1) / 15)]; }
+function bingoDraw() {
+    const available = Array.from({length:75}, (_,i)=>i+1).filter(n=>!bingoDrawn.includes(n));
+    if (!available.length) return null;
+    const n = available[Math.floor(Math.random()*available.length)];
+    bingoDrawn.push(n);
+    return n;
+}
+function bingoMakeCard() {
+    const columns = Array.from({length:5}, (_,c)=>{
+        const nums = Array.from({length:15}, (_,i)=>c*15+i+1);
+        for (let i=nums.length-1;i>0;i--) {
+            const j=Math.floor(Math.random()*(i+1));
+            [nums[i],nums[j]]=[nums[j],nums[i]];
+        }
+        return nums.slice(0,5);
+    });
+    columns[2][2]=null;
+    return columns;
+}
+function bingoCardMarkup(card, i) {
+    return `<article class="bingo-paper" dir="ltr"><h3>TEAM QR · BINGO ${i+1}</h3><p dir="rtl">اسم الفريق: ........................</p><div class="bingo-card-grid">${[...BINGO_LETTERS].map(l=>`<strong>${l}</strong>`).join('')}${Array.from({length:5},(_,r)=>card.map(c=>`<span>${c[r]===null?'FREE':c[r]}</span>`).join('')).join('')}</div></article>`;
+}
+function bingoPage() {
+    const last = bingoDrawn.at(-1);
+    const drawn = new Set(bingoDrawn);
+    const board = [...BINGO_LETTERS].map((letter,i)=>`<div class="bingo-board-row"><strong class="bingo-letter-head">${letter}</strong>${Array.from({length:15},(_,j)=>{const n=i*15+j+1;return `<span class="bingo-cell${drawn.has(n)?' called':''}${n===last?' latest':''}">${n}</span>`;}).join('')}</div>`).join('');
+    return `<div class="section-head"><div><h2>لعبة بينغو (BINGO)</h2><p class="muted">اسحب الأرقام واطلب من الفرق تحديدها على بطاقاتهم.</p></div><div class="actions">${button('عودة للألعاب','go','games')}${button('عرض كبير','bingo-display')}${button('جولة جديدة','bingo-reset')}</div></div>
+    <section class="bingo-stage${bingoDisplay?' bingo-expanded':''}" aria-label="لوحة بينغو">
+      <div class="bingo-brand" dir="ltr"><div><strong>TEAM QR</strong><small>BINGO NIGHT</small></div><span class="bingo-counter">${bingoDrawn.length} / 75</span></div>
+      <div class="bingo-draw" dir="ltr" aria-live="polite"><span>${last?bingoLetter(last):'?'}</span><b>+</b><span>${last??'?'}</span></div>
+      <div class="bingo-controls" dir="rtl">${button(bingoDrawn.length===75?'انتهت جميع الأرقام':'◉ اسحب رقمًا — ROLL','bingo-roll','','bingo-roll',bingoDrawn.length===75?'disabled':'')}${bingoDisplay?button('إغلاق العرض الكبير','bingo-display','','secondary'):''}</div>
+      <div class="bingo-board" dir="ltr">${board}</div>
+      <div class="bingo-history"><strong>آخر الأرقام:</strong> <span dir="ltr">${bingoDrawn.slice(-8).reverse().map(n=>bingoLetter(n)+'-'+n).join(' · ')||'—'}</span></div>
+    </section>
+    <section class="panel"><div class="section-head"><div><h2>بطاقات الفرق</h2><p class="muted">بطاقات 5 × 5، يمكن طباعتها وتوزيعها مجانًا على المشاركين.</p></div><div class="actions">${button('توليد 4 بطاقات','bingo-cards','','primary')}${button('طباعة البطاقات','bingo-print','','secondary',bingoCards.length?'':'disabled')}</div></div>
+    <div id="bingoPrintArea" class="bingo-paper-grid">${bingoCards.map(bingoCardMarkup).join('')}</div><p class="muted">الفوز عند إكمال صف أو عمود أو قطر بحسب قواعد الجولة. يمكن للأدمن إضافة نقاط الفريق من صفحة إدارة النقاط. حالة السحب والبطاقات مؤقتة في هذه الجلسة.</p></section>`;
+}
+
 function gamesPage() {
     return section('الألعاب', `
         <div class="grid"><article class="restaurant-card">
@@ -825,6 +870,11 @@ function gamesPage() {
             <h3>لعبة الأسئلة</h3>
             <p class="muted">مسابقة معلومات بين الفرق: 30 ثانية لكل سؤال، والإجابة الأسرع تكسب نقاطاً أكثر.</p>
             <div class="actions">${button('فتح اللعبة', 'go', 'games/questions', 'primary')}</div>
+        </article><article class="restaurant-card">
+            <span class="stat-icon" aria-hidden="true">#</span>
+            <h3>لعبة بينغو (BINGO)</h3>
+            <p class="muted">سحب الأرقام من 1 إلى 75 بلا تكرار، مع لوحة عرض وبطاقات للفرق.</p>
+            <div class="actions">${button('فتح اللعبة', 'go', 'games/bingo', 'primary')}</div>
         </article></div>`);
 }
 
@@ -911,7 +961,7 @@ function render() {
     });
 
     if (page === 'games') {
-        $('content').innerHTML = id === 'questions' ? questionsPage() : gamesPage();
+        $('content').innerHTML = id === 'questions' ? questionsPage() : id === 'bingo' ? bingoPage() : gamesPage();
         if (id === 'questions') updateQuizClock();
         return;
     }
@@ -1417,6 +1467,21 @@ $('content').addEventListener('click', async e => {
     try {
 
         switch (action) {
+            case 'bingo-roll':
+                bingoDraw(); render(); break;
+            case 'bingo-reset':
+                if (confirm('بدء جولة جديدة ومسح الأرقام المسحوبة؟')) { bingoDrawn = []; render(); }
+                break;
+            case 'bingo-display':
+                bingoDisplay = !bingoDisplay; render(); break;
+            case 'bingo-cards':
+                bingoCards = Array.from({length:4},()=>bingoMakeCard()); render(); break;
+            case 'bingo-print':
+                if (bingoCards.length) {
+                    document.body.classList.add('bingo-printing');
+                    try { window.print(); } finally { document.body.classList.remove('bingo-printing'); }
+                }
+                break;
             case 'quiz-start':
                 startQuizClock();
                 break;
@@ -1795,6 +1860,7 @@ window.addEventListener('hashchange', render);
 function clearAdmin() {
 
     authorized = false;
+    bingoDrawn = []; bingoCards = []; bingoDisplay = false;
     questionBank = sampleQuestions.map(q => ({...q}));
     questionAwards.clear();
     questionDeadlines.clear();
