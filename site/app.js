@@ -875,6 +875,11 @@ function gamesPage() {
             <h3>لعبة بينغو (BINGO)</h3>
             <p class="muted">سحب الأرقام من 1 إلى 75 بلا تكرار، مع لوحة عرض وبطاقات للفرق.</p>
             <div class="actions">${button('فتح اللعبة', 'go', 'games/bingo', 'primary')}</div>
+        </article><article class="restaurant-card">
+            <span class="stat-icon" aria-hidden="true">⚡</span>
+            <h3>تحدي إجابات الجمهور</h3>
+            <p class="muted">فريقان، زر سرعة على الهواتف، إجابات مخفية وفرصة سرقة الجولة.</p>
+            <div class="actions"><a class="primary" style="padding:10px 15px;border-radius:10px;text-decoration:none" href="survey.html">فتح اللعبة</a></div>
         </article></div>`);
 }
 
