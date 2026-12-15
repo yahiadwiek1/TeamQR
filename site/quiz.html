@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>لعبة الأسئلة المباشرة | Team QR</title>
+    <link rel="stylesheet" href="quiz.css" />
+    <script defer src="vendor/supabase.js"></script>
+    <script defer src="config.js"></script>
+    <script defer src="vendor/qr.js"></script>
+    <script defer src="quiz.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true"
+          ><svg viewBox="0 0 32 32"><path d="M19 2 5 18h9l-2 12 15-18H17z" /></svg></span
+        ><b dir="ltr">Team QR</b><span class="divider"></span><span>لعبة الأسئلة</span>
+      </div>
+      <div id="online" class="signal">جارٍ الاتصال</div>
+    </header>
+    <main>
+      <div id="error" role="alert" hidden></div>
+      <div id="boot" class="center">
+        <div class="loader"></div>
+        جارٍ تجهيز اللعبة…
+      </div>
+      <div id="adminTop" class="top" hidden>
+        <a href="index.html#games">→ العودة للألعاب</a>
+        <div class="row" id="roomActions" hidden>
+          <button id="codes">رموز الفرق</button>
+          <button id="closeRoom" class="danger">إنهاء اللعبة</button>
+        </div>
+      </div>
+      <form class="box form" id="setup" hidden>
+        <p class="kicker">غرفة مباشرة</p>
+        <h1>لعبة الأسئلة</h1>
+        <p>اختر المطعم لعرض رمز QR. ينضم كل لاعب بفريقه، وأنت تبدأ كل سؤال.</p>
+        <label>المطعم<select id="restaurant" required></select></label>
+        <button class="primary wide" id="openRoom">فتح غرفة وعرض QR</button>
+        <p class="note">إذا كانت لديك غرفة مفتوحة في هذا المطعم فستعود إليها.</p>
+      </form>
+      <form class="box form" id="join" hidden>
+        <p class="kicker">لعبة مباشرة</p>
+        <h1>انضم إلى فريقك</h1>
+        <p>أدخل الرمز المكوّن من ٦ أرقام. تجده على هاتف تسجيل الفريق أو لدى المشرف.</p>
+        <label for="pin">رمز دخول الفريق</label>
+        <input
+          id="pin"
+          type="text"
+          dir="ltr"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="000000"
+          autocomplete="off"
+          required
+        />
+        <button class="primary wide">انضمام</button>
+        <p class="note">لك محاولة واحدة لكل سؤال. أول إجابة صحيحة تكسب فريقها النقاط.</p>
+      </form>
+      <div id="arena" hidden>
+        <aside id="invite" class="box" hidden>
+          <h2>امسح الرمز للانضمام</h2>
+          <p id="place"></p>
+          <button id="qr" aria-label="تكبير رمز الانضمام" title="تكبير رمز الانضمام"></button>
+          <button id="copy">نسخ رابط الانضمام</button>
+          <p class="note">اضغط على الرمز لتكبيره.<br />بعد المسح، أدخل رمز فريقك من هاتف التسجيل.</p>
+          <div class="stats">
+            <div><strong id="players">0</strong>لاعبون</div>
+            <div><strong id="teams">0</strong>فرق</div>
+          </div>
+        </aside>
+        <section class="stage">
+          <div id="board" aria-live="polite"></div>
+          <section class="box" id="desk" hidden>
+            <div class="row spread">
+              <h2 id="nextLabel">السؤال المقبل</h2>
+              <div class="row"><button id="edit">تعديل</button><button id="add">＋ سؤال جديد</button></div>
+            </div>
+            <div class="row spread bank-title">
+              <label for="bank">اختر السؤال</label
+              ><button id="revealBank" aria-pressed="false">إظهار نص الأسئلة</button>
+            </div>
+            <select id="bank"></select>
+            <button class="primary wide" id="start">بدء السؤال</button>
+            <p id="ready" class="note"></p>
+          </section>
+        </section>
+      </div>
+      <section class="box form center" id="finished" hidden>
+        <p class="kicker">انتهت اللعبة</p>
+        <h1>شكرًا للمشاركة!</h1>
+        <p>هذه الغرفة مغلقة أو انتهت صلاحيتها. للانضمام مجددًا امسح رمز الغرفة الجديدة.</p>
+      </section>
+      <noscript>يحتاج اللعب إلى تفعيل JavaScript في المتصفح.</noscript>
+    </main>
+    <dialog id="editor" aria-labelledby="editTitle">
+      <form id="editorForm">
+        <div class="row spread">
+          <h2 id="editTitle">إضافة سؤال</h2>
+          <button type="button" data-dismiss>إغلاق</button>
+        </div>
+        <label>نص السؤال<textarea id="prompt" rows="2" maxlength="500" required></textarea></label>
+        <fieldset>
+          <legend>حدّد الإجابة الصحيحة بالدائرة</legend>
+          <div id="choices"></div>
+        </fieldset>
+        <label
+          >الحد الأقصى للنقاط<input id="points" type="number" min="1" max="1000000" step="1" required
+        /></label>
+        <p class="note">تُحفظ الأسئلة المخصّصة في هذا المتصفح لحسابك.</p>
+        <p id="formError" role="alert"></p>
+        <button class="primary wide">حفظ السؤال</button>
+      </form>
+    </dialog>
+    <dialog id="bigQr" aria-label="رمز الانضمام">
+      <div class="row spread">
+        <h2>امسح الرمز للانضمام</h2>
+        <button data-dismiss>إغلاق</button>
+      </div>
+      <div id="largeCode"></div>
+      <p class="center">أدخل رمز فريقك من هاتف التسجيل أو اطلبه من المشرف.</p>
+    </dialog>
+    <dialog id="tickets" aria-label="رموز الفرق">
+      <div class="row spread">
+        <h2>رموز دخول الفرق</h2>
+        <button data-dismiss>إغلاق</button>
+      </div>
+      <p>أعطِ كل فريق رمزه فقط. تجنّب عرض هذه القائمة على شاشة الجمهور.</p>
+      <div id="ticketList"></div>
+    </dialog>
+  </body>
+</html>

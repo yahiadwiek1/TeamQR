@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>تحدي إجابات الجمهور</title>
+    <link rel="stylesheet" href="survey.css" />
+    <script defer src="vendor/supabase.js"></script>
+    <script defer src="config.js"></script>
+    <script defer src="vendor/qr.js"></script>
+    <script defer src="survey.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>تحدي إجابات الجمهور</h1>
+        <a id="back" href="index.html#games">عودة للألعاب</a>
+      </header>
+      <p id="status" role="status">جاري الاتصال...</p>
+      <section id="setup" hidden>
+        <h2>إنشاء غرفة</h2>
+        <label>المطعم<select id="place"></select></label
+        ><label>الفريق الأول <input id="a" readonly /></label
+        ><label>الفريق الثاني <input id="b" readonly /></label><button id="create">إنشاء الغرفة</button
+        ><button id="resume" hidden>متابعة الغرفة السابقة</button>
+      </section>
+      <button id="toggleLinks" hidden>عرض روابط اللاعبين</button
+      ><button id="newRoom" hidden>إنشاء غرفة أخرى</button>
+      <section id="links" hidden>
+        <h2>روابط اللاعبين</h2>
+        <p>
+          أرسل لكل فريق رابطه فقط. أخفِ الروابط عند عرض الشاشة للجمهور. نقاط التحدي مستقلة عن ترتيب الفرق
+          العام.
+        </p>
+        <div class="twocol" id="qrs"></div>
+      </section>
+      <section id="board" hidden>
+        <div id="scores" class="twocol"></div>
+        <p class="round" id="phase"></p>
+        <h2 id="question"></h2>
+        <div id="answers"></div>
+        <div class="stats"><span id="pot"></span><span id="strikes"></span></div>
+      </section>
+      <section id="controls" hidden></section>
+      <section id="editor" hidden>
+        <h2>إعداد السؤال التالي</h2>
+        <p>
+          الأسئلة أمثلة قابلة للتعديل. اكتب من إجابتين إلى ١٢ إجابة مختلفة، بقيمة ١ إلى ٩٩٩٩ نقطة لكل إجابة.
+        </p>
+        <label>السؤال<input id="q" maxlength="300" /></label
+        ><label>الإجابات والنقاط (كل سطر: إجابة | نقاط)<textarea id="items" rows="7"></textarea></label
+        ><button id="start">بدء مواجهة السرعة</button>
+      </section>
+    </main>
+  </body>
+</html>
